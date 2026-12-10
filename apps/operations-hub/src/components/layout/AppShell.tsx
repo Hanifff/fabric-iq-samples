@@ -1,4 +1,5 @@
 import {
+  Activity,
   Box,
   CalendarRange,
   ClipboardCheck,
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils';
 
 const NAV = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, end: true },
+  { to: '/live', label: 'Live', icon: Activity },
   { to: '/planning', label: 'Planning', icon: CalendarRange },
   { to: '/approvals', label: 'Approvals', icon: ClipboardCheck },
   { to: '/maintenance', label: 'Maintenance', icon: Wrench },

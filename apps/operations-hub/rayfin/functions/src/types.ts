@@ -19,10 +19,18 @@
 export type AppFunctionsSchema = {
   askDataAgent: {
     input: { agent: string; question: string };
-    output: { agent: string; answer: string; tables: { title: string; csv: string }[]; elapsedMs: number };
+    output: { agent: string; answer: string; tables: { title: string; csv: string }[]; elapsedMs: number; caller: string };
   };
   askFoundryAgent: {
     input: { question: string };
-    output: { agent: string; answer: string; usedTools: string[]; elapsedMs: number };
+    output: { agent: string; answer: string; usedTools: string[]; elapsedMs: number; caller: string };
+  };
+  liveTelemetryKusto: {
+    input: { minutes: number };
+    output: { windowMinutes: number; tables: { columns: string[]; rows: (null | string | number | false | true)[][] }[]; elapsedMs: number };
+  };
+  liveTelemetry: {
+    input: { minutes: number };
+    output: { windowMinutes: number; tables: { columns: string[]; rows: (null | string | number | false | true)[][] }[]; elapsedMs: number };
   };
 };

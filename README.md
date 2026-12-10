@@ -14,7 +14,8 @@ file allowlist keeps delivery documents separate.
 - [Prep for AI instructions](docs/ai-instructions/README.md) for the planning,
   maintenance and procurement semantic models.
 - [Operations Hub](apps/operations-hub/README.md), a Fabric app (preview) on the
-  three semantic models and data agents, with its own tables and access rules.
+  three semantic models, data agents and live Eventhouse telemetry, with its own tables
+  and access rules.
 - Deployment helpers, local tests and [setup instructions](docs/setup.md).
 
 No customer documents, slides, agendas, delivery notes or session recap are part

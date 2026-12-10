@@ -7,7 +7,9 @@ import { Toaster } from 'sonner';
 import App from './App.tsx';
 import { ErrorFallback } from './ErrorFallback.tsx';
 import { AuthProvider } from './hooks/AuthContext.tsx';
+import { startTelemetry } from './lib/telemetry';
 import { ServiceContainer } from './services/ServiceContainer';
+import { RayfinClientService } from './services/rayfin/RayfinClientService';
 
 import './main.css';
 import './styles/theme.css';
@@ -30,6 +32,9 @@ if (bridgeFabricCallback()) {
 } else {
   // Initialize the service container (creates RayfinClient and services).
   await ServiceContainer.create();
+  // Page views and a few app events to the app's Application Insights, when the deployment has one.
+  const rayfin = RayfinClientService.getInstance();
+  if (rayfin.isInitialized()) await startTelemetry(rayfin.getClient().runtimeConfig);
   const queryClient = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: false } } });
 
   createRoot(document.getElementById('root')!).render(

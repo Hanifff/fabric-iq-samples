@@ -43,3 +43,6 @@ rayfin.config.json
 
 # Local probe output
 .probe/
+
+# Local upgrade validation (eval plan, browser recordings, results)
+.tsupgrader/

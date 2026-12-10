@@ -7,7 +7,8 @@ import {
 const udf = new UserDataFunctions();
 
 // Configuration: fill in before you deploy (see README.md). The functions run as the
-// owner of the app item, so that account needs access to every agent named here.
+// owner of the app item, so that account needs access to every agent and the KQL
+// database named here.
 
 /** The workspace that holds the data agents (the GUID in its Fabric URL). */
 const WORKSPACE_ID = 'YOUR-WORKSPACE-GUID';
@@ -30,6 +31,15 @@ const AGENTS: Record<string, { id: string; name: string }> = {
 const FOUNDRY_PROJECT = ''; // https://<account>.services.ai.azure.com/api/projects/<project>
 const FOUNDRY_AGENT = '';
 
+/**
+ * The KQL database with the live equipment telemetry, for the Live page. Copy the
+ * Query URI from the database's Database details card in Fabric
+ * (https://<id>.<zone>.kusto.fabric.microsoft.com). The owner of the app item needs
+ * read access to the database.
+ */
+const TELEMETRY_QUERY_URI = 'YOUR-EVENTHOUSE-QUERY-URI';
+const TELEMETRY_DATABASE = 'kdb_contoso_dev_swc_telemetry_01';
+
 const FABRIC_API = 'https://api.fabric.microsoft.com/v1';
 const TIMEOUT_MS = 230_000;
 
@@ -42,6 +52,15 @@ interface JsonRpcResponse {
     isError?: boolean;
   };
   error?: { code: number; message: string };
+}
+
+/**
+ * One audit line per agent call in the function logs: which signed-in user asked
+ * (`ctx.user.id`, the pseudonymous Rayfin subject, not an email) and how it went.
+ * Never the question or the answer.
+ */
+function audit(fn: string, caller: string, detail: Record<string, string | number | boolean>): void {
+  console.log(JSON.stringify({ audit: fn, caller, ...detail }));
 }
 
 /** Sends one JSON-RPC request to the data agent MCP endpoint (streamable HTTP, stateless). */
@@ -81,7 +100,8 @@ async function rpc(
 /**
  * Asks one published Fabric data agent a question through its MCP endpoint and
  * returns the answer text plus any result tables (CSV) the agent attached.
- * Runs as the app identity (the owner of the Fabric app item).
+ * Runs as the app identity (the owner of the Fabric app item) on behalf of the
+ * signed-in caller, whose id comes back as `caller`.
  */
 udf.func(
   'askDataAgent',
@@ -89,7 +109,8 @@ udf.func(
     ctx: RayfinContext<Record<string, any>, AudienceType.Fabric>,
     agent: string,
     question: string,
-  ): Promise<{ agent: string; answer: string; tables: { title: string; csv: string }[]; elapsedMs: number }> => {
+  ): Promise<{ agent: string; answer: string; tables: { title: string; csv: string }[]; elapsedMs: number; caller: string }> => {
+    const caller = ctx.user.id;
     const target = AGENTS[agent];
     if (!target) {
       throw new Error(`Unknown data agent "${agent}". Use one of: ${Object.keys(AGENTS).join(', ')}.`);
@@ -108,6 +129,7 @@ udf.func(
     const token = ctx.Tokens.Fabric;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let ok = false;
     try {
       const listed = await rpc(token, target.id, 'tools/list', {}, controller.signal);
       const tool = listed.result?.tools?.[0];
@@ -139,7 +161,8 @@ udf.func(
       if (called.result?.isError) {
         throw new Error(answer || 'The data agent reported an error.');
       }
-      return { agent: target.name, answer, tables, elapsedMs: Date.now() - started };
+      ok = true;
+      return { agent: target.name, answer, tables, elapsedMs: Date.now() - started, caller };
     } catch (err) {
       if (controller.signal.aborted) {
         throw new Error(`The data agent did not answer within ${TIMEOUT_MS / 1000} seconds.`);
@@ -147,6 +170,7 @@ udf.func(
       throw err;
     } finally {
       clearTimeout(timer);
+      audit('askDataAgent', caller, { agent, ok, elapsedMs: Date.now() - started });
     }
   },
   [],
@@ -162,14 +186,16 @@ interface FoundryResponse {
 /**
  * Asks the Foundry agent, which picks the data agent(s) and phrases the answer.
  * Returns the tools it used so the app can show where the answer came from.
- * Runs as the app identity, which needs access to the Foundry project.
+ * Runs as the app identity, which needs access to the Foundry project, on
+ * behalf of the signed-in caller, whose id comes back as `caller`.
  */
 udf.func(
   'askFoundryAgent',
   async (
     ctx: RayfinContext<Record<string, any>, AudienceType.AzureAI>,
     question: string,
-  ): Promise<{ agent: string; answer: string; usedTools: string[]; elapsedMs: number }> => {
+  ): Promise<{ agent: string; answer: string; usedTools: string[]; elapsedMs: number; caller: string }> => {
+    const caller = ctx.user.id;
     if (!configured(FOUNDRY_PROJECT) || !configured(FOUNDRY_AGENT)) {
       throw new Error(
         'The Foundry agent is not configured. Set FOUNDRY_PROJECT and FOUNDRY_AGENT in rayfin/functions/src/function_app.ts, then deploy again.',
@@ -183,6 +209,7 @@ udf.func(
     const started = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+    let ok = false;
     try {
       const res = await fetch(`${FOUNDRY_PROJECT}/openai/v1/responses`, {
         method: 'POST',
@@ -220,7 +247,8 @@ udf.func(
           }),
         ),
       ].filter(Boolean);
-      return { agent: FOUNDRY_AGENT, answer, usedTools, elapsedMs: Date.now() - started };
+      ok = true;
+      return { agent: FOUNDRY_AGENT, answer, usedTools, elapsedMs: Date.now() - started, caller };
     } catch (err) {
       if (controller.signal.aborted) {
         throw new Error(`The Foundry agent did not answer within ${TIMEOUT_MS / 1000} seconds.`);
@@ -228,7 +256,152 @@ udf.func(
       throw err;
     } finally {
       clearTimeout(timer);
+      audit('askFoundryAgent', caller, { ok, elapsedMs: Date.now() - started });
     }
   },
+  [],
+);
+
+/**
+ * Eventhouse with the live equipment telemetry (notebook -> Eventstream -> KQL table),
+ * configured at the top of this file. Both live functions below query it as the app
+ * identity (the owner of the app item), which needs read access to the KQL database:
+ * liveTelemetryKusto with a Kusto token, the Eventhouse's own audience (a Rayfin 2.0
+ * custom audience), and liveTelemetry with the SQL-audience token, which the query
+ * endpoint also accepts. The app calls the Kusto one first and falls back to the
+ * other, so a token the host cannot issue does not stop the Live page.
+ */
+const TELEMETRY_TIMEOUT_MS = 30_000;
+/** Allowed window sizes in minutes, with the chart bin size in seconds for each. */
+const LIVE_WINDOWS: Record<number, number> = { 5: 10, 10: 15, 15: 20, 30: 45 };
+/** Illustrative vibration alarm limit (mm/s), not an engineering limit; the same as LIMITS in src/live/telemetry.ts. */
+const ALARM_VIBRATION = 5;
+
+/**
+ * Four result sets: window status, latest reading per tag, chart series and alarm
+ * episodes. When nothing arrived in the last two minutes the window ends at the
+ * last reading instead ("replay"), so the page still shows the latest run.
+ * Only the two whitelisted numbers are interpolated; nothing from the caller.
+ */
+function liveQuery(minutes: number, binSeconds: number): string {
+  return `
+let windowSize = ${minutes}m;
+let lastEvent = toscalar(EquipmentTelemetry | where event_time > ago(7d) | summarize max(event_time));
+let isLive = isnotnull(lastEvent) and lastEvent > ago(2m);
+let windowEnd = iff(isLive, now(), lastEvent);
+let windowStart = windowEnd - windowSize;
+let win = materialize(EquipmentTelemetry | where event_time between (windowStart .. windowEnd));
+print mode = iff(isnull(lastEvent), "empty", iff(isLive, "live", "replay")), server_time = now(), last_event = lastEvent,
+      window_start = windowStart, window_end = windowEnd,
+      events_in_window = toscalar(win | count), events_last_minute = toscalar(win | where event_time > windowEnd - 1m | count);
+win
+| summarize arg_max(event_time, *), peak_vibration = maxif(vibration_mm_s, event_time > windowEnd - 1m),
+            peak_temperature = maxif(temperature_c, event_time > windowEnd - 1m), readings = count() by tag_id
+| project tag_id, tag_number, equipment_class_name, installation_id, installation_name, event_time, temperature_c,
+          vibration_mm_s, pressure_bar, motor_current_a, anomaly_type, peak_vibration, peak_temperature, readings
+| order by tag_number asc;
+win
+| summarize temperature = round(avg(temperature_c), 2), vibration = round(avg(vibration_mm_s), 3)
+    by tag_number, t = bin(event_time, ${binSeconds}s)
+| order by tag_number asc, t asc;
+win
+| where vibration_mm_s >= ${ALARM_VIBRATION}
+| sort by tag_number asc, event_time asc
+| extend episode = row_window_session(event_time, windowSize, 45s, tag_number != prev(tag_number))
+| summarize started = min(event_time), ended = max(event_time), peak_vibration = max(vibration_mm_s),
+            peak_temperature = max(temperature_c), readings = count() by tag_number, installation_name, episode
+| project-away episode
+| order by started desc`;
+}
+
+type Cell = string | number | boolean | null;
+
+interface KustoV1Response {
+  Tables?: { TableName: string; Columns: { ColumnName: string }[]; Rows: Cell[][] }[];
+}
+
+/** The query's own result sets, in order, using the table of contents that ends a v1 response. */
+function resultTables(body: KustoV1Response): { columns: string[]; rows: Cell[][] }[] {
+  const tables = body.Tables ?? [];
+  const toc = tables[tables.length - 1];
+  const kind = toc?.Columns.findIndex((c) => c.ColumnName === 'Kind') ?? -1;
+  const ordinal = toc?.Columns.findIndex((c) => c.ColumnName === 'Ordinal') ?? -1;
+  const picked =
+    toc && kind >= 0 && ordinal >= 0
+      ? toc.Rows.filter((row) => row[kind] === 'QueryResult').map((row) => tables[Number(row[ordinal])])
+      : tables;
+  return picked.filter(Boolean).map((t) => ({ columns: t.Columns.map((c) => c.ColumnName), rows: t.Rows }));
+}
+
+/**
+ * Reads the live equipment telemetry from the Eventhouse for the last few minutes:
+ * a fixed KQL query, so callers choose only the window size.
+ */
+async function readLive(
+  token: string,
+  minutes: number,
+): Promise<{ windowMinutes: number; tables: { columns: string[]; rows: Cell[][] }[]; elapsedMs: number }> {
+  if (!configured(TELEMETRY_QUERY_URI) || !configured(TELEMETRY_DATABASE)) {
+    throw new Error(
+      'The Eventhouse is not configured. Set TELEMETRY_QUERY_URI in rayfin/functions/src/function_app.ts, then deploy again.',
+    );
+  }
+  const windowMinutes = LIVE_WINDOWS[minutes] ? minutes : 10;
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TELEMETRY_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${TELEMETRY_QUERY_URI}/v1/rest/query`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json; charset=utf-8',
+        Accept: 'application/json',
+        'x-ms-app': 'contoso-operations-hub',
+      },
+      body: JSON.stringify({ db: TELEMETRY_DATABASE, csl: liveQuery(windowMinutes, LIVE_WINDOWS[windowMinutes]) }),
+      signal: controller.signal,
+    });
+    const body = await res.text();
+    if (res.status === 401 || res.status === 403) {
+      throw new Error(`The app identity cannot read ${TELEMETRY_DATABASE} (HTTP ${res.status}). Give it read access to the KQL database or its workspace.`);
+    }
+    if (!res.ok) {
+      throw new Error(`The Eventhouse returned HTTP ${res.status}: ${body.slice(0, 400)}`);
+    }
+    const tables = resultTables(JSON.parse(body) as KustoV1Response);
+    if (tables.length < 4) {
+      throw new Error(`The telemetry query returned ${tables.length} result sets instead of 4.`);
+    }
+    return { windowMinutes, tables, elapsedMs: Date.now() - started };
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error(`The Eventhouse did not answer within ${TELEMETRY_TIMEOUT_MS / 1000} seconds. Is the capacity running?`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Live telemetry with a Kusto token, the Eventhouse's own audience. The app tries this one first. */
+udf.func(
+  'liveTelemetryKusto',
+  async (
+    ctx: RayfinContext<Record<string, any>, 'https://kusto.kusto.windows.net'>,
+    minutes: number,
+  ): Promise<{ windowMinutes: number; tables: { columns: string[]; rows: Cell[][] }[]; elapsedMs: number }> =>
+    readLive(ctx.Tokens['https://kusto.kusto.windows.net'], minutes),
+  [],
+);
+
+/** Live telemetry with the SQL-audience token: the app's fallback when liveTelemetryKusto fails. */
+udf.func(
+  'liveTelemetry',
+  async (
+    ctx: RayfinContext<Record<string, any>, AudienceType.Sql>,
+    minutes: number,
+  ): Promise<{ windowMinutes: number; tables: { columns: string[]; rows: Cell[][] }[]; elapsedMs: number }> =>
+    readLive(ctx.Tokens.Sql, minutes),
   [],
 );

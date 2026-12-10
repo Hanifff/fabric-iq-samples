@@ -15,6 +15,7 @@ apps/operations-hub/package.json
 apps/operations-hub/preview.html
 apps/operations-hub/public/list-bullet.svg
 apps/operations-hub/rayfin/.gitignore
+apps/operations-hub/rayfin/connectors/fabriciq/schema.ts
 apps/operations-hub/rayfin/connectors/maintenance/schema.ts
 apps/operations-hub/rayfin/connectors/planning/schema.ts
 apps/operations-hub/rayfin/connectors/procurement/schema.ts
@@ -42,8 +43,13 @@ apps/operations-hub/scripts/functions-types.mjs
 apps/operations-hub/src/App.tsx
 apps/operations-hub/src/ErrorFallback.tsx
 apps/operations-hub/src/__tests__/RayfinClientService.test.ts
+apps/operations-hub/src/__tests__/ask.test.tsx
+apps/operations-hub/src/__tests__/live.test.ts
 apps/operations-hub/src/__tests__/ops.test.ts
 apps/operations-hub/src/__tests__/setup.ts
+apps/operations-hub/src/ask/chat.tsx
+apps/operations-hub/src/ask/recorded-answers.json
+apps/operations-hub/src/ask/recorded.ts
 apps/operations-hub/src/assets/geo/north-sea.json
 apps/operations-hub/src/assets/geo/world.json
 apps/operations-hub/src/components/AuthPage.tsx
@@ -115,10 +121,17 @@ apps/operations-hub/src/lib/colors.ts
 apps/operations-hub/src/lib/csv.test.ts
 apps/operations-hub/src/lib/csv.ts
 apps/operations-hub/src/lib/dax.ts
+apps/operations-hub/src/lib/fabricIq.test.ts
+apps/operations-hub/src/lib/fabricIq.ts
 apps/operations-hub/src/lib/format.ts
 apps/operations-hub/src/lib/locations.ts
 apps/operations-hub/src/lib/queries.ts
+apps/operations-hub/src/lib/telemetry.ts
 apps/operations-hub/src/lib/utils.ts
+apps/operations-hub/src/live/LiveStrip.tsx
+apps/operations-hub/src/live/simulate.ts
+apps/operations-hub/src/live/telemetry.ts
+apps/operations-hub/src/live/useLive.tsx
 apps/operations-hub/src/main.css
 apps/operations-hub/src/main.tsx
 apps/operations-hub/src/ops/OpsContext.tsx
@@ -133,6 +146,7 @@ apps/operations-hub/src/pages/Ask.tsx
 apps/operations-hub/src/pages/Assets3D.tsx
 apps/operations-hub/src/pages/AuthCallback.tsx
 apps/operations-hub/src/pages/Ideas.tsx
+apps/operations-hub/src/pages/Live.tsx
 apps/operations-hub/src/pages/Maintenance.tsx
 apps/operations-hub/src/pages/MapPage.tsx
 apps/operations-hub/src/pages/Overview.tsx

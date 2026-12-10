@@ -125,3 +125,8 @@ export function useAuth(): AuthContextValue {
   }
   return context;
 }
+
+/** The signed-in user's Rayfin id; undefined outside the app's sign-in, as in the local preview. */
+export function useSignedInUserId(): string | undefined {
+  return useContext(AuthContext)?.user?.id;
+}

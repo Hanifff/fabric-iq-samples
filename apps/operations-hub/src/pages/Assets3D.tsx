@@ -36,6 +36,8 @@ export function Assets3D() {
   const [playing, setPlaying] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
   const [editing, setEditing] = useState(false);
+  // A finding handed over by another page (Live): pin mode opens with the text filled in.
+  const [prefill, setPrefill] = useState<{ title: string; tag?: string; severity?: string }>();
 
   const equipment = data?.equipment ?? [];
   const findings = data?.findings ?? [];
@@ -116,9 +118,25 @@ export function Assets3D() {
     setPoint(undefined);
     setFindingId(undefined);
     setAdding(false);
+    setPrefill(undefined);
     setPlanDay(0);
     setPlaying(false);
   }, [key, site.code]);
+
+  // Declared after the reset above so it wins on the first render; the URL keeps only the site afterwards.
+  useEffect(() => {
+    const title = params.get('finding')?.trim();
+    if (!title) return;
+    const severity = params.get('severity') ?? '';
+    setPrefill({
+      title: title.slice(0, 120),
+      tag: params.get('tag')?.trim().slice(0, 32) || undefined,
+      severity: severities.includes(severity) ? severity : undefined,
+    });
+    setPoint(undefined);
+    setAdding(true);
+    setParams({ site: site.code }, { replace: true });
+  }, [params, site.code]);
 
   const looks = useMemo(() => {
     const result: Record<string, Look> = {};
@@ -178,6 +196,7 @@ export function Assets3D() {
       await ops.createFinding({ siteCode: site.code, tag: text('tag') || undefined, x: point.at[0], y: point.at[1], z: point.at[2],
         title: text('title'), severity: text('severity') });
       setPoint(undefined);
+      setPrefill(undefined);
     }, 'Finding saved');
   }
 
@@ -231,7 +250,7 @@ export function Assets3D() {
             <>
               <Segmented<Mode> label="Colour by" value={mode} onChange={setMode}
                 options={[['model', 'Model'], ['condition', 'Condition'], ...(planned.length ? [['plan', '4D plan'] as [Mode, string]] : [])]} />
-              <Btn tone={adding ? 'primary' : 'plain'} disabled={busy} onClick={() => { setAdding(!adding); setPoint(undefined); }}>
+              <Btn tone={adding ? 'primary' : 'plain'} disabled={busy} onClick={() => { setAdding(!adding); setPoint(undefined); setPrefill(undefined); }}>
                 {adding ? 'Click the model…' : 'Add finding'}
               </Btn>
               <Btn aria-label="Reset view" onClick={() => viewer.current?.resetView()}><RotateCcw className="size-3.5" /></Btn>
@@ -275,17 +294,26 @@ export function Assets3D() {
         </Panel>
 
         <div className="space-y-4">
+          {prefill && adding && !point && (
+            <Panel title="Pin the finding">
+              <p className="text-sm text-slate-700">Click the model where the finding belongs.</p>
+              <p className="mt-2 rounded-lg bg-slate-50 p-2 text-xs text-slate-600">{prefill.title}</p>
+              <div className="mt-3"><Btn onClick={() => { setAdding(false); setPrefill(undefined); }}>Cancel</Btn></div>
+            </Panel>
+          )}
           {point && (
             <Panel title="New finding">
               <form onSubmit={saveFinding} className="space-y-3">
                 <fieldset disabled={busy} className="space-y-3">
-                  <label className={labelClass}>What did you find?<input name="title" maxLength={120} required className={fieldClass} /></label>
+                  <label className={labelClass}>What did you find?<input name="title" maxLength={120} required defaultValue={prefill?.title} className={fieldClass} /></label>
                   <div className="grid grid-cols-2 gap-2">
-                    <label className={labelClass}>Severity<select name="severity" defaultValue="Watch" className={fieldClass}>{severities.map((v) => <option key={v}>{v}</option>)}</select></label>
-                    <label className={labelClass}>Tag<select name="tag" defaultValue={point.slot ? bySlot.get(point.slot)?.tag ?? '' : ''} className={fieldClass}>
-                      <option value="">-</option>{items.map((i) => <option key={i.id} value={i.tag}>{i.tag}</option>)}</select></label>
+                    <label className={labelClass}>Severity<select name="severity" defaultValue={prefill?.severity ?? 'Watch'} className={fieldClass}>{severities.map((v) => <option key={v}>{v}</option>)}</select></label>
+                    <label className={labelClass}>Tag<select name="tag" defaultValue={prefill?.tag ?? (point.slot ? bySlot.get(point.slot)?.tag ?? '' : '')} className={fieldClass}>
+                      <option value="">-</option>
+                      {prefill?.tag && !items.some((i) => i.tag === prefill.tag) && <option value={prefill.tag}>{prefill.tag}</option>}
+                      {items.map((i) => <option key={i.id} value={i.tag}>{i.tag}</option>)}</select></label>
                   </div>
-                  <div className="flex gap-2"><Btn tone="primary" type="submit">Save finding</Btn><Btn onClick={() => setPoint(undefined)}>Cancel</Btn></div>
+                  <div className="flex gap-2"><Btn tone="primary" type="submit">Save finding</Btn><Btn onClick={() => { setPoint(undefined); setPrefill(undefined); }}>Cancel</Btn></div>
                 </fieldset>
               </form>
             </Panel>

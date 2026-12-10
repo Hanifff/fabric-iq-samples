@@ -58,3 +58,11 @@ connectors:
       type: delegated
     operations:
       - name: executeQuery
+  - name: fabriciq
+    type: fabriciqmcp
+    version: "1"
+    config: {}
+    auth:
+      type: delegated
+    operations:
+      - name: executeQuery

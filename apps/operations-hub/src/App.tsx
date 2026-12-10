@@ -18,6 +18,7 @@ import { AuthCallback } from '@/pages/AuthCallback.tsx';
 
 const load = {
   overview: () => import('@/pages/Overview'),
+  live: () => import('@/pages/Live'),
   planning: () => import('@/pages/Planning'),
   maintenance: () => import('@/pages/Maintenance'),
   procurement: () => import('@/pages/Procurement'),
@@ -29,6 +30,7 @@ const load = {
   access: () => import('@/pages/Access'),
 };
 const Overview = lazy(() => load.overview().then((m) => ({ default: m.Overview })));
+const Live = lazy(() => load.live().then((m) => ({ default: m.Live })));
 const Planning = lazy(() => load.planning().then((m) => ({ default: m.Planning })));
 const Maintenance = lazy(() => load.maintenance().then((m) => ({ default: m.Maintenance })));
 const Procurement = lazy(() => load.procurement().then((m) => ({ default: m.Procurement })));
@@ -54,6 +56,7 @@ const APPROVERS = String(import.meta.env.VITE_RAYFIN_APPROVERS ?? '').split(/[\s
 
 const PAGES = [
   { path: '/', element: <Overview /> },
+  { path: '/live', element: <Live /> },
   { path: '/planning', element: <Planning /> },
   { path: '/maintenance', element: <Maintenance /> },
   { path: '/procurement', element: <Procurement /> },

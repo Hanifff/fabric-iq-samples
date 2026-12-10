@@ -10,6 +10,7 @@ import { OperationsMap } from '@/components/maps/OperationsMap';
 import { DOMAIN } from '@/lib/colors';
 import { n, s, useDax, type Row } from '@/lib/dax';
 import { compact, dateLabel, monthLabel, nok, num, pct } from '@/lib/format';
+import { LiveStrip } from '@/live/LiveStrip';
 
 // Who builds what in this app, in the order a request travels.
 const BUILT: ['team' | 'fabric', string, string][] = [
@@ -18,7 +19,7 @@ const BUILT: ['team' | 'fabric', string, string][] = [
   ['fabric', 'Hosting and sign-in', 'Entra account'],
   ['fabric', 'SQL database', 'App-owned data'],
   ['fabric', 'Connectors', 'Semantic models'],
-  ['fabric', 'Functions', 'Data agents, Foundry'],
+  ['fabric', 'Functions', 'Eventhouse, agents, Foundry'],
 ];
 
 const series = (rows: Row[] | undefined, key: string) =>
@@ -62,6 +63,8 @@ export function Overview() {
           </Badge>
         }
       />
+
+      <LiveStrip />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <KpiCard label="Hours booked" value={compact(n(p?.hours))} hint="All projects, all time" color={DOMAIN.planning} icon={<Clock3 className="size-4" />} trend={series(pt.data, 'hours')} trendFormat={(v) => compact(v)} loading={pk.isLoading} error={!!pk.error} />
@@ -157,7 +160,8 @@ export function Overview() {
             ))}
           </ol>
           <p className="mt-3 text-xs text-slate-600">
-            <strong>Connected:</strong> dashboards, map and agents read the semantic models. <strong>App-owned:</strong> approvals, condition,
+            <strong>Connected:</strong> dashboards and the map query the semantic models as you; the live view reads the Eventhouse and the
+            agents answer through app functions, which run as the app. <strong>App-owned:</strong> approvals, condition,
             findings and ideas are written to the app's own SQL database.
           </p>
         </Panel>
