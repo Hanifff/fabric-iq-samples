@@ -60,7 +60,8 @@ You need:
   [the setup guide](../../docs/setup.md), with the three data agents published.
 - Fabric Apps enabled in the tenant (preview), and the workspace on a capacity in a
   supported region.
-- Node.js 20.19+, 22.12+ or 24, and Contributor or higher in the workspace.
+- Node.js 22.12+ or 24, and Contributor or higher in the workspace. Node.js 20.19+ also
+  works, but `npm install` warns that `tar` needs Node.js 22.
 
 Then:
 
