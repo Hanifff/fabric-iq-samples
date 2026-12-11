@@ -95,10 +95,10 @@ LAST_NAMES = [
     "Sharma", "Kowalski", "Nowak", "Garcia", "Silva", "Smith", "Brown", "Chen", "Hassan", "Petrov",
 ]
 MANUFACTURERS = [
-    "Fjordtek", "Arctos Flow", "Nordvik Valves", "Halden Controls", "Brimar Rotating", "Kestrel Instruments",
+    "Fjordtek", "Arctos Flow", "Nordvik Valves", "Halden Controls", "Brimar Rotating", "VanArsdel Instruments",
     "Vestland Electric", "Aurum Heat Transfer", "Skagerak Pumps", "Polar Compression", "Stratos Sensors",
-    "Tidewater Systems", "Granit Structures", "Ravnsund Marine", "Lysefjord Power", "Basalt Piping",
-    "Orkla Safety", "Nordlys Automation", "Kvitebjorn Industrial", "Sundal Engineering",
+    "Woodgrove Systems", "Granit Structures", "Ravnsund Marine", "Lysefjord Power", "Basalt Piping",
+    "Southridge Safety", "Nordlys Automation", "Kvitebjorn Industrial", "Sundal Engineering",
 ]
 SUPPLIER_CATEGORIES = [
     "Steel and Plate", "Piping and Fittings", "Valves", "Rotating Equipment", "Electrical",
@@ -116,8 +116,8 @@ SUPPLIER_STEMS = {
     "Structural Components": ["Structural Components", "Heavy Fabrication", "Node Castings"],
     "Consumables": ["Industrial Supply", "Welding Consumables", "Site Logistics"],
 }
-SUPPLIER_PREFIX = ["Nordvik", "Halden", "Brinn", "Skarra", "Vestland", "Arctos", "Kestrel", "Polar", "Stratos",
-                   "Tidewater", "Granit", "Basalt", "Orkla", "Sundal", "Lysefjord", "Ravnsund", "Aurum", "Fjordtek"]
+SUPPLIER_PREFIX = ["Nordvik", "Halden", "Brinn", "Skarra", "Vestland", "Arctos", "VanArsdel", "Polar", "Stratos",
+                   "Woodgrove", "Granit", "Basalt", "Southridge", "Sundal", "Lysefjord", "Ravnsund", "Aurum", "Fjordtek"]
 COUNTRIES = [("NO", 0.46), ("GB", 0.12), ("DE", 0.10), ("NL", 0.07), ("SE", 0.06), ("DK", 0.05),
              ("IT", 0.04), ("US", 0.04), ("KR", 0.03), ("PL", 0.03)]
 LEGAL = {"NO": "AS", "GB": "Ltd", "DE": "GmbH", "NL": "BV", "SE": "AB", "DK": "A/S", "IT": "SpA",
