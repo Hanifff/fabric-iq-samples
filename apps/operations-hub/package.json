@@ -119,7 +119,8 @@
   },
   "overrides": {
     "@microsoft/rayfin-cli": {
-      "glob": "^14.0.9"
+      "glob": "^14.0.9",
+      "tedious": "^20.4.1"
     },
     "@microsoft/rayfin-tools-common": {
       "tar": "^8.1.7",
